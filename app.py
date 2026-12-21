@@ -1,3 +1,4 @@
+
 import os
 import streamlit as st
 
@@ -7,9 +8,9 @@ from langchain_google_genai import GoogleGenerativeAIEmbeddings
 from langchain_groq import ChatGroq
 
 
-# --------------------------------------------------
+# ==================================================
 # 1. PAGE CONFIGURATION
-# --------------------------------------------------
+# ==================================================
 
 st.set_page_config(
     page_title="NASA Mars Research Assistant",
@@ -18,16 +19,14 @@ st.set_page_config(
 )
 
 
-# --------------------------------------------------
-# 2. LOAD ENVIRONMENT VARIABLES AND SECRETS
-# --------------------------------------------------
+# ==================================================
+# 2. LOAD API KEYS
+# ==================================================
 
 load_dotenv()
 
 
 def get_api_key(key_name):
-
-    # First, try Streamlit Cloud Secrets
     try:
         secret_value = st.secrets.get(key_name)
         if secret_value:
@@ -35,7 +34,6 @@ def get_api_key(key_name):
     except Exception:
         pass
 
-    # Otherwise, use local .env file
     return os.getenv(key_name)
 
 
@@ -43,9 +41,9 @@ google_api_key = get_api_key("GOOGLE_API_KEY")
 groq_api_key = get_api_key("GROQ_API_KEY")
 
 
-# --------------------------------------------------
+# ==================================================
 # 3. CUSTOM UI DESIGN
-# --------------------------------------------------
+# ==================================================
 
 st.markdown("""
 <style>
@@ -56,7 +54,7 @@ st.markdown("""
     color: #172B4D;
 }
 
-/* Main title */
+/* Header */
 .main-title {
     color: #123B66;
     font-size: 38px;
@@ -65,7 +63,6 @@ st.markdown("""
     margin-bottom: 5px;
 }
 
-/* Subtitle */
 .subtitle {
     color: #526780;
     font-size: 16px;
@@ -84,22 +81,27 @@ section[data-testid="stSidebar"] * {
 }
 
 /* Sidebar metric card */
-div[data-testid="stMetric"] {
-    background-color: #FFFFFF !important;
-    border: 1px solid #B8C7D9 !important;
+section[data-testid="stSidebar"] div[data-testid="stMetric"] {
+    background-color: #163A5F !important;
+    border: 1px solid #F28C28 !important;
     border-radius: 12px;
     padding: 15px;
 }
 
 /* Metric label */
 div[data-testid="stMetricLabel"] {
-    color: #526780 !important;
+    color: #DCEAF7 !important;
 }
 
 /* Metric value */
 div[data-testid="stMetricValue"] {
-    color: #123B66 !important;
+    color: #FFFFFF !important;
     font-weight: 800;
+}
+
+/* Metric delta */
+div[data-testid="stMetricDelta"] {
+    color: #F28C28 !important;
 }
 
 /* Chat input */
@@ -121,13 +123,6 @@ div[data-testid="stChatInput"]:focus-within {
     box-shadow: 0 0 5px #F28C28 !important;
 }
 
-/* Error message */
-div[data-testid="stAlert"] {
-    background-color: #FFF1F0 !important;
-    border: 1px solid #E57373 !important;
-    border-radius: 10px;
-}
-
 /* Headings */
 h1, h2, h3 {
     color: #123B66 !important;
@@ -138,7 +133,15 @@ div[data-testid="stChatMessage"] p {
     color: #243B53 !important;
 }
 
-/* Expander border */
+/* Chat message containers */
+div[data-testid="stChatMessage"] {
+    background-color: #FFFFFF;
+    border: 1px solid #D5E1EE;
+    border-radius: 12px;
+    padding: 12px;
+}
+
+/* Expander */
 div[data-testid="stExpander"] {
     border: 1px solid #B8C7D9 !important;
     border-radius: 12px;
@@ -155,7 +158,7 @@ p, li {
     background-color: #2878C7;
     color: #FFFFFF !important;
     border-radius: 8px;
-    border: none;
+    border: 1px solid #2878C7;
     font-weight: 600;
 }
 
@@ -163,7 +166,12 @@ p, li {
 .stButton > button:hover {
     background-color: #F28C28;
     color: #FFFFFF !important;
-    border: none;
+    border-color: #F28C28;
+}
+
+/* Alerts */
+div[data-testid="stAlert"] {
+    border-radius: 10px;
 }
 
 /* Divider */
@@ -175,9 +183,9 @@ hr {
 """, unsafe_allow_html=True)
 
 
-# --------------------------------------------------
+# ==================================================
 # 4. HEADER
-# --------------------------------------------------
+# ==================================================
 
 st.markdown("""
 <div class="main-title">
@@ -191,42 +199,38 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 
-# --------------------------------------------------
+# ==================================================
 # 5. API KEY VALIDATION
-# --------------------------------------------------
+# ==================================================
 
 if not google_api_key or not groq_api_key:
 
     st.error(
-        "API keys are missing. Please configure "
-        "GOOGLE_API_KEY and GROQ_API_KEY in your .env "
-        "file or Streamlit Cloud Secrets."
+        "API keys are missing. Configure GOOGLE_API_KEY "
+        "and GROQ_API_KEY in your .env file or Streamlit Secrets."
     )
 
     st.stop()
 
 
-# --------------------------------------------------
-# 6. LOAD CHROMADB AND GROQ MODEL
-# --------------------------------------------------
+# ==================================================
+# 6. LOAD RAG SYSTEM
+# ==================================================
 
 @st.cache_resource
 def load_rag():
 
-    # Gemini embeddings
     embeddings = GoogleGenerativeAIEmbeddings(
         model="gemini-embedding-001",
         google_api_key=google_api_key
     )
 
-    # ChromaDB initialization
     vector_store = Chroma(
         collection_name="nasa_mars_research",
         embedding_function=embeddings,
         persist_directory="./chroma_db"
     )
 
-    # Groq LLM
     llm = ChatGroq(
         model="openai/gpt-oss-120b",
         temperature=0.3,
@@ -236,36 +240,34 @@ def load_rag():
     return vector_store, llm
 
 
-# --------------------------------------------------
-# 7. DATABASE COUNT VERIFICATION
-# --------------------------------------------------
+# ==================================================
+# 7. DATABASE VALIDATION
+# ==================================================
 
 try:
 
     vector_store, llm = load_rag()
 
-    # Get total indexed chunks
     document_count = vector_store._collection.count()
 
     if document_count == 0:
 
         st.error(
             "NASA research database is empty! "
-            "Please check whether the chroma_db folder "
-            "has been uploaded to GitHub."
+            "Please upload the chroma_db folder to GitHub."
         )
 
         st.stop()
 
 except Exception as e:
 
-    st.error(f"Unable to load the RAG system: {e}")
+    st.error(f"Unable to load RAG system: {e}")
     st.stop()
 
 
-# --------------------------------------------------
+# ==================================================
 # 8. SIDEBAR
-# --------------------------------------------------
+# ==================================================
 
 with st.sidebar:
 
@@ -285,11 +287,8 @@ with st.sidebar:
     st.subheader("⚙️ System Information")
 
     st.write("📄 NASA Research PDFs: 5")
-
     st.write("🗄️ Vector Database: ChromaDB")
-
     st.write("🧠 Embedding Model: Gemini")
-
     st.write("🤖 Answer Model: Groq")
 
     st.markdown("---")
@@ -297,15 +296,10 @@ with st.sidebar:
     st.subheader("🔍 Research Topics")
 
     st.write("☢️ Space Radiation")
-
     st.write("🧑‍🚀 Astronaut Health")
-
     st.write("🛰️ Communication Delays")
-
     st.write("🌍 Mars Environment")
-
     st.write("💧 Life Support Systems")
-
     st.write("🏠 Mars Habitats")
 
     st.markdown("---")
@@ -316,16 +310,15 @@ with st.sidebar:
         st.rerun()
 
 
-# --------------------------------------------------
+# ==================================================
 # 9. CHAT HISTORY
-# --------------------------------------------------
+# ==================================================
 
 if "messages" not in st.session_state:
 
     st.session_state.messages = []
 
 
-# Display previous conversations
 for message in st.session_state.messages:
 
     with st.chat_message(message["role"]):
@@ -343,18 +336,21 @@ for message in st.session_state.messages:
                     )
 
 
-# --------------------------------------------------
-# 10. USER QUESTION
-# --------------------------------------------------
+# ==================================================
+# 10. USER INPUT
+# ==================================================
 
 question = st.chat_input(
     "Ask something about human Mars exploration..."
 )
 
 
+# ==================================================
+# 11. RAG PIPELINE
+# ==================================================
+
 if question:
 
-    # Display user question
     with st.chat_message("user"):
 
         st.markdown(question)
@@ -364,17 +360,13 @@ if question:
         "content": question
     })
 
-
-    # --------------------------------------------------
-    # 11. RETRIEVE RELEVANT DOCUMENTS
-    # --------------------------------------------------
-
     with st.chat_message("assistant"):
 
         with st.spinner("🔎 Searching NASA research documents..."):
 
             try:
 
+                # Retrieve relevant documents
                 results = vector_store.similarity_search(
                     question,
                     k=3
@@ -391,9 +383,8 @@ if question:
 
                 else:
 
-                    # Prepare retrieved context
+                    # Prepare context
                     context = ""
-
                     sources = []
 
                     for doc in results:
@@ -414,7 +405,7 @@ Page: {page_number}
 Content:
 {doc.page_content}
 
---------------------------------
+------------------------------
 """
 
                         sources.append({
@@ -423,10 +414,7 @@ Content:
                         })
 
 
-                    # --------------------------------------------------
-                    # 12. RAG PROMPT
-                    # --------------------------------------------------
-
+                    # Build prompt
                     prompt = f"""
 You are a NASA Mars Mission Research Assistant.
 
@@ -434,13 +422,12 @@ Answer the user's question using ONLY the provided NASA research context.
 
 Instructions:
 
-1. Give a clear and accurate answer.
-2. Use simple language that students can understand.
+1. Give clear and accurate answers.
+2. Use simple language.
 3. Explain technical terms when necessary.
-4. Do not invent facts or information.
+4. Do not invent facts.
 5. If the context does not contain enough information,
-   clearly say that the available documents do not provide
-   sufficient information.
+   clearly mention that.
 6. Use bullet points when helpful.
 7. Focus on human Mars exploration.
 
@@ -455,19 +442,13 @@ USER QUESTION:
 ANSWER:
 """
 
-
-                    # --------------------------------------------------
-                    # 13. GENERATE ANSWER USING GROQ
-                    # --------------------------------------------------
-
+                    # Generate answer
                     response = llm.invoke(prompt)
 
                     answer = response.content
 
-
                 # Display answer
                 st.markdown(answer)
-
 
                 # Display sources
                 if sources:
@@ -481,21 +462,15 @@ ANSWER:
                                 f"- Page {source['page']}"
                             )
 
-
                 # Save assistant response
                 st.session_state.messages.append({
-
                     "role": "assistant",
-
                     "content": answer,
-
                     "sources": sources
-
                 })
-
 
             except Exception as e:
 
                 st.error(
-                    f"Something went wrong while generating the answer: {e}"
+                    f"Something went wrong: {e}"
                 )
