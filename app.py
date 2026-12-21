@@ -6,54 +6,70 @@ from langchain_chroma import Chroma
 from langchain_google_genai import GoogleGenerativeAIEmbeddings
 from langchain_groq import ChatGroq
 
-# ==========================================
-# STEP 1: LOAD ENVIRONMENT VARIABLES
-# ==========================================
 
-load_dotenv()
-
-google_api_key = os.getenv("GOOGLE_API_KEY")
-groq_api_key = os.getenv("GROQ_API_KEY")
-
-
-# ==========================================
-# STEP 2: PAGE CONFIGURATION
-# ==========================================
+# --------------------------------------------------
+# 1. PAGE CONFIGURATION
+# --------------------------------------------------
 
 st.set_page_config(
-    page_title="NASA Mars AI Assistant",
+    page_title="NASA Mars Research Assistant",
     page_icon="🚀",
-    layout="wide",
-    initial_sidebar_state="expanded"
+    layout="wide"
 )
 
 
-# ==========================================
-# STEP 3: CUSTOM CSS
-# ==========================================
+# --------------------------------------------------
+# 2. LOAD ENVIRONMENT VARIABLES AND SECRETS
+# --------------------------------------------------
+
+load_dotenv()
+
+
+def get_api_key(key_name):
+
+    # First, try Streamlit Cloud Secrets
+    try:
+        secret_value = st.secrets.get(key_name)
+        if secret_value:
+            return secret_value
+    except Exception:
+        pass
+
+    # Otherwise, use local .env file
+    return os.getenv(key_name)
+
+
+google_api_key = get_api_key("GOOGLE_API_KEY")
+groq_api_key = get_api_key("GROQ_API_KEY")
+
+
+# --------------------------------------------------
+# 3. CUSTOM UI DESIGN
+# --------------------------------------------------
+
 st.markdown("""
 <style>
 
-/* Main application background */
+/* Main background */
 .stApp {
     background-color: #F3F6FC;
     color: #172B4D;
 }
 
-/* Main heading */
+/* Main title */
 .main-title {
+    color: #123B66;
     font-size: 38px;
     font-weight: 800;
-    color: #123B66 !important;
     text-align: center;
-    margin-bottom: 10px;
+    margin-bottom: 5px;
 }
 
 /* Subtitle */
 .subtitle {
-    color: #526780 !important;
-    text-align: center;
+    color: #526780;
     font-size: 16px;
+    text-align: center;
     margin-bottom: 30px;
 }
 
@@ -62,121 +78,155 @@ section[data-testid="stSidebar"] {
     background-color: #102A43;
 }
 
+/* Sidebar text */
 section[data-testid="stSidebar"] * {
-    color: #F1F5F9;
+    color: #FFFFFF !important;
 }
 
-/* Sidebar divider */
-section[data-testid="stSidebar"] hr {
-    border-color: #38536B;
-}
-
-/* Main text */
-.stMarkdown, p, label {
-    color: #243B53;
-}
-
-/* Chat input container */
-div[data-testid="stChatInput"] {
+/* Sidebar metric card */
+div[data-testid="stMetric"] {
     background-color: #FFFFFF !important;
     border: 1px solid #B8C7D9 !important;
+    border-radius: 12px;
+    padding: 15px;
+}
+
+/* Metric label */
+div[data-testid="stMetricLabel"] {
+    color: #526780 !important;
+}
+
+/* Metric value */
+div[data-testid="stMetricValue"] {
+    color: #123B66 !important;
+    font-weight: 800;
+}
+
+/* Chat input */
+div[data-testid="stChatInput"] {
+    border: 2px solid #2878C7 !important;
     border-radius: 12px !important;
+    background-color: #FFFFFF !important;
 }
 
 /* Chat input text */
 div[data-testid="stChatInput"] textarea {
-    background-color: #FFFFFF !important;
     color: #172B4D !important;
-    -webkit-text-fill-color: #172B4D !important;
-    caret-color: #172B4D !important;
-}
-
-/* Placeholder */
-div[data-testid="stChatInput"] textarea::placeholder {
-    color: #718096 !important;
-    -webkit-text-fill-color: #718096 !important;
-}
-
-/* Suggested question buttons */
-.stButton button {
     background-color: #FFFFFF !important;
-    color: #174A7C !important;
-    border: 1px solid #B8C7D9 !important;
-    border-radius: 10px !important;
-    font-weight: 600;
-    padding: 10px;
 }
 
-/* Button hover */
-.stButton button:hover {
-    background-color: #E5F0FF !important;
-    border-color: #2878C7 !important;
-    color: #123B66 !important;
+/* Input focus */
+div[data-testid="stChatInput"]:focus-within {
+    border-color: #F28C28 !important;
+    box-shadow: 0 0 5px #F28C28 !important;
 }
 
-/* Answer card */
-.answer-box {
-    background-color: #FFFFFF;
-    color: #243B53 !important;
-    padding: 24px;
-    border-radius: 14px;
-    border: 1px solid #D9E2EF;
-    border-left: 5px solid #2878C7;
-    margin-top: 15px;
-    line-height: 1.7;
-}
-
-/* Expander */
-div[data-testid="stExpander"] {
-    background-color: #FFFFFF;
-    border: 1px solid #D9E2EF;
+/* Error message */
+div[data-testid="stAlert"] {
+    background-color: #FFF1F0 !important;
+    border: 1px solid #E57373 !important;
     border-radius: 10px;
 }
 
-/* Expander heading */
-div[data-testid="stExpander"] summary {
-    color: #174A7C !important;
+/* Headings */
+h1, h2, h3 {
+    color: #123B66 !important;
 }
 
-/* Chat messages */
-div[data-testid="stChatMessage"] {
-    background-color: #FFFFFF;
-    border: 1px solid #E1E8F0;
+/* Chat text */
+div[data-testid="stChatMessage"] p {
+    color: #243B53 !important;
+}
+
+/* Expander border */
+div[data-testid="stExpander"] {
+    border: 1px solid #B8C7D9 !important;
     border-radius: 12px;
-    padding: 12px;
-    margin-bottom: 12px;
+    background-color: #FFFFFF;
 }
 
-/* Links */
-a {
-    color: #2878C7 !important;
+/* General text */
+p, li {
+    color: #243B53;
 }
 
-/* Spinner */
-.stSpinner {
-    color: #2878C7 !important;
+/* Buttons */
+.stButton > button {
+    background-color: #2878C7;
+    color: #FFFFFF !important;
+    border-radius: 8px;
+    border: none;
+    font-weight: 600;
+}
+
+/* Button hover */
+.stButton > button:hover {
+    background-color: #F28C28;
+    color: #FFFFFF !important;
+    border: none;
+}
+
+/* Divider */
+hr {
+    border-color: #B8C7D9;
 }
 
 </style>
 """, unsafe_allow_html=True)
-# ==========================================
-# STEP 4: INITIALIZE RAG COMPONENTS
-# ==========================================
+
+
+# --------------------------------------------------
+# 4. HEADER
+# --------------------------------------------------
+
+st.markdown("""
+<div class="main-title">
+    🚀 NASA Mars Research Assistant
+</div>
+
+<div class="subtitle">
+    Explore human Mars missions using NASA research documents
+    powered by Retrieval-Augmented Generation (RAG).
+</div>
+""", unsafe_allow_html=True)
+
+
+# --------------------------------------------------
+# 5. API KEY VALIDATION
+# --------------------------------------------------
+
+if not google_api_key or not groq_api_key:
+
+    st.error(
+        "API keys are missing. Please configure "
+        "GOOGLE_API_KEY and GROQ_API_KEY in your .env "
+        "file or Streamlit Cloud Secrets."
+    )
+
+    st.stop()
+
+
+# --------------------------------------------------
+# 6. LOAD CHROMADB AND GROQ MODEL
+# --------------------------------------------------
 
 @st.cache_resource
 def load_rag():
 
+    # Gemini embeddings
     embeddings = GoogleGenerativeAIEmbeddings(
         model="gemini-embedding-001",
         google_api_key=google_api_key
     )
 
+    # ChromaDB initialization
     vector_store = Chroma(
         collection_name="nasa_mars_research",
         embedding_function=embeddings,
         persist_directory="./chroma_db"
     )
 
+    # Groq LLM
     llm = ChatGroq(
         model="openai/gpt-oss-120b",
         temperature=0.3,
@@ -186,273 +236,266 @@ def load_rag():
     return vector_store, llm
 
 
-# ==========================================
-# STEP 5: CHECK API KEYS
-# ==========================================
-
-if not google_api_key or not groq_api_key:
-
-    st.error("API keys are missing. Please check your .env file.")
-    st.stop()
-
-
-# ==========================================
-# STEP 6: LOAD COMPONENTS
-# ==========================================
+# --------------------------------------------------
+# 7. DATABASE COUNT VERIFICATION
+# --------------------------------------------------
 
 try:
+
     vector_store, llm = load_rag()
 
+    # Get total indexed chunks
+    document_count = vector_store._collection.count()
+
+    if document_count == 0:
+
+        st.error(
+            "NASA research database is empty! "
+            "Please check whether the chroma_db folder "
+            "has been uploaded to GitHub."
+        )
+
+        st.stop()
+
 except Exception as e:
-    st.error(f"Unable to initialize RAG components: {e}")
+
+    st.error(f"Unable to load the RAG system: {e}")
     st.stop()
 
 
-# ==========================================
-# STEP 7: SESSION STATE
-# ==========================================
-
-if "messages" not in st.session_state:
-    st.session_state.messages = []
-
-
-# ==========================================
-# STEP 8: SIDEBAR
-# ==========================================
+# --------------------------------------------------
+# 8. SIDEBAR
+# --------------------------------------------------
 
 with st.sidebar:
 
-    st.title("🚀 NASA MARS AI")
+    st.title("🚀 Mars Research")
 
-    st.caption("Research Assistant | RAG Application")
+    st.markdown("---")
 
-    st.divider()
+    st.subheader("📚 Knowledge Base")
 
-    st.subheader("🛰️ Research Topics")
+    st.metric(
+        label="Indexed NASA Chunks",
+        value=document_count
+    )
 
-    topics = [
-        "Mars Mission Challenges",
-        "Space Radiation",
-        "Life Support Systems",
-        "Astronaut Health",
-        "Mars Landing",
-        "Communication Delays"
-    ]
+    st.markdown("---")
 
-    for topic in topics:
-        st.write(f"🔹 {topic}")
-
-    st.divider()
-
-    st.subheader("📊 Project Information")
+    st.subheader("⚙️ System Information")
 
     st.write("📄 NASA Research PDFs: 5")
-    st.write("🧩 Indexed Chunks: 207")
+
     st.write("🗄️ Vector Database: ChromaDB")
+
+    st.write("🧠 Embedding Model: Gemini")
+
     st.write("🤖 Answer Model: Groq")
 
-    st.divider()
+    st.markdown("---")
 
-    if st.button("🗑️ Clear Chat History", use_container_width=True):
+    st.subheader("🔍 Research Topics")
+
+    st.write("☢️ Space Radiation")
+
+    st.write("🧑‍🚀 Astronaut Health")
+
+    st.write("🛰️ Communication Delays")
+
+    st.write("🌍 Mars Environment")
+
+    st.write("💧 Life Support Systems")
+
+    st.write("🏠 Mars Habitats")
+
+    st.markdown("---")
+
+    if st.button("🗑️ Clear Chat"):
 
         st.session_state.messages = []
         st.rerun()
 
-    st.caption("Powered by Python, LangChain and AI")
+
+# --------------------------------------------------
+# 9. CHAT HISTORY
+# --------------------------------------------------
+
+if "messages" not in st.session_state:
+
+    st.session_state.messages = []
 
 
-# ==========================================
-# STEP 9: MAIN HEADER
-# ==========================================
-
-st.markdown(
-    '<div class="main-title">🚀 NASA Mars Mission Research Assistant</div>',
-    unsafe_allow_html=True
-)
-
-st.markdown(
-    '<div class="subtitle">Explore the science, technology and challenges '
-    'of human exploration of Mars.</div>',
-    unsafe_allow_html=True
-)
-
-
-# ==========================================
-# STEP 10: SUGGESTED QUESTIONS
-# ==========================================
-
-st.subheader("🌌 Explore Mars Research")
-
-suggested_questions = [
-    "Why is sending humans to Mars difficult?",
-    "How does space radiation affect astronauts?",
-    "Why is life support important?",
-    "How will astronauts get oxygen on Mars?"
-]
-
-cols = st.columns(2)
-
-selected_question = None
-
-for index, question in enumerate(suggested_questions):
-
-    with cols[index % 2]:
-
-        if st.button(question, use_container_width=True):
-
-            selected_question = question
-
-
-# ==========================================
-# STEP 11: DISPLAY CHAT HISTORY
-# ==========================================
-
+# Display previous conversations
 for message in st.session_state.messages:
 
     with st.chat_message(message["role"]):
 
         st.markdown(message["content"])
 
-        if message["role"] == "assistant" and "sources" in message:
+        if message["role"] == "assistant" and message.get("sources"):
 
-            with st.expander("📚 View NASA Research Sources"):
+            with st.expander("📄 View NASA Research Sources"):
 
                 for source in message["sources"]:
-                    st.write(source)
+
+                    st.write(
+                        f"📄 {source['file']} - Page {source['page']}"
+                    )
 
 
-# ==========================================
-# STEP 12: USER INPUT
-# ==========================================
+# --------------------------------------------------
+# 10. USER QUESTION
+# --------------------------------------------------
 
-question = st.chat_input("Ask anything about human Mars missions...")
+question = st.chat_input(
+    "Ask something about human Mars exploration..."
+)
 
-if selected_question:
-    question = selected_question
-
-
-# ==========================================
-# STEP 13: PROCESS USER QUESTION
-# ==========================================
 
 if question:
+
+    # Display user question
+    with st.chat_message("user"):
+
+        st.markdown(question)
 
     st.session_state.messages.append({
         "role": "user",
         "content": question
     })
 
-    with st.chat_message("user"):
-        st.markdown(question)
+
+    # --------------------------------------------------
+    # 11. RETRIEVE RELEVANT DOCUMENTS
+    # --------------------------------------------------
 
     with st.chat_message("assistant"):
 
-        with st.spinner("🛰️ Searching NASA research documents..."):
+        with st.spinner("🔎 Searching NASA research documents..."):
 
             try:
 
-                # Retrieve relevant documents
                 results = vector_store.similarity_search(
                     question,
                     k=3
                 )
 
                 if not results:
-                    st.warning("No relevant NASA research documents found.")
+
+                    answer = (
+                        "I could not find relevant information "
+                        "in the available NASA research documents."
+                    )
+
+                    sources = []
 
                 else:
 
-                    # Prepare context
+                    # Prepare retrieved context
                     context = ""
 
-                    for document in results:
+                    sources = []
+
+                    for doc in results:
+
+                        source_file = doc.metadata.get(
+                            "source", "Unknown PDF"
+                        )
+
+                        page_number = doc.metadata.get(
+                            "page",
+                            doc.metadata.get("page_number", "N/A")
+                        )
 
                         context += f"""
-Source: {document.metadata['source']}
-Page: {document.metadata['page']}
+Source: {source_file}
+Page: {page_number}
 
 Content:
-{document.page_content}
+{doc.page_content}
 
+--------------------------------
 """
 
-                    # Prepare prompt
+                        sources.append({
+                            "file": os.path.basename(source_file),
+                            "page": page_number
+                        })
+
+
+                    # --------------------------------------------------
+                    # 12. RAG PROMPT
+                    # --------------------------------------------------
+
                     prompt = f"""
 You are a NASA Mars Mission Research Assistant.
 
-Answer the user's question using ONLY the supplied research context.
+Answer the user's question using ONLY the provided NASA research context.
 
-Explain the answer clearly and use simple language.
+Instructions:
 
-Do not invent facts or unsupported information.
+1. Give a clear and accurate answer.
+2. Use simple language that students can understand.
+3. Explain technical terms when necessary.
+4. Do not invent facts or information.
+5. If the context does not contain enough information,
+   clearly say that the available documents do not provide
+   sufficient information.
+6. Use bullet points when helpful.
+7. Focus on human Mars exploration.
 
-If the research context does not contain enough information,
-clearly mention that.
+NASA RESEARCH CONTEXT:
 
-RESEARCH CONTEXT:
 {context}
 
 USER QUESTION:
+
 {question}
 
 ANSWER:
 """
 
-                    # Generate answer
+
+                    # --------------------------------------------------
+                    # 13. GENERATE ANSWER USING GROQ
+                    # --------------------------------------------------
+
                     response = llm.invoke(prompt)
 
                     answer = response.content
 
-                    if isinstance(answer, list):
-                        answer = "\n".join(
-                            item["text"]
-                            for item in answer
-                            if isinstance(item, dict)
-                            and item.get("type") == "text"
-                        )
 
-                    if not isinstance(answer, str) or not answer.strip():
-                        raise ValueError("The AI returned an empty answer.")
+                # Display answer
+                st.markdown(answer)
 
-                    # Prepare sources
-                    sources = []
 
-                    for document in results:
+                # Display sources
+                if sources:
 
-                        source = (
-                            f"📄 {document.metadata['source']} "
-                            f"| Page {document.metadata['page']}"
-                        )
-
-                        if source not in sources:
-                            sources.append(source)
-
-                    # Display answer
-                    st.markdown("### 🤖 Research Answer")
-
-                    st.markdown(
-                        f'<div class="answer-box">{answer}</div>',
-                        unsafe_allow_html=True
-                    )
-
-                    # Display sources
-                    with st.expander("📚 View NASA Research Sources"):
+                    with st.expander("📄 View NASA Research Sources"):
 
                         for source in sources:
-                            st.write(source)
 
-                    # Save answer in history
-                    st.session_state.messages.append({
-                        "role": "assistant",
-                        "content": answer,
-                        "sources": sources
-                    })
+                            st.write(
+                                f"📄 {source['file']} "
+                                f"- Page {source['page']}"
+                            )
+
+
+                # Save assistant response
+                st.session_state.messages.append({
+
+                    "role": "assistant",
+
+                    "content": answer,
+
+                    "sources": sources
+
+                })
+
 
             except Exception as e:
 
-                st.error(f"Unable to generate answer: {e}")
-
-                st.info(
-                    "Check your API quota, internet connection "
-                    "and API configuration."
+                st.error(
+                    f"Something went wrong while generating the answer: {e}"
                 )
